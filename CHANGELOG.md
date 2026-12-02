@@ -1,3 +1,11 @@
+## 0.2.3 / 2026-12-02
+
+* Performance improvements through better caching
+* Prepare for making it easier to have custom themes
+* Enable syntax highlighting with a (temporarily) forked giallo 
+* Add an "Install WEBCAT" banner
+* Bump Rust to 1.100.1
+
 ## 0.2.2 / 2026-09-29
 
 Internal/architecture:
