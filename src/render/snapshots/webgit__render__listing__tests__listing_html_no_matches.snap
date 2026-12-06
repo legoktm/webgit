@@ -1,0 +1,9 @@
+---
+source: src/render/listing.rs
+expression: "render_filtered(parse_listing(r#\"[{\"public\": [\"foo.git\", \"bar.git\"]}]\"#).unwrap(),\n\"nothing\".to_string(),)"
+---
+<div class="listing-header">
+<h3 class="summary-heading">Repositories</h3>
+<input value="nothing" type="search" placeholder="Filter repositories" aria-label="Filter repositories" class="listing-search">
+</div>
+<p class="msg">No repositories match "nothing".</p>

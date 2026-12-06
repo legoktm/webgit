@@ -92,22 +92,90 @@ fn listing_groups(entries: Vec<ListingEntry>) -> Vec<RepoGroup> {
         .collect()
 }
 
-/// The Yew component used to mount the repository index into the DOM. The markup
-/// lives in the plain `listing_view` function below so it can be exercised
-/// without a renderer.
-#[function_component(ListingView)]
-pub(crate) fn listing_view_component(props: &ListingProps) -> Html {
-    listing_view(props)
+/// Props for [`ListingView`]. The filter lives in the route (the location
+/// hash) rather than in the component: `App` owns the hash, and a controlled
+/// input keeps the visible list and the URL from disagreeing.
+#[derive(Properties, PartialEq, Clone)]
+pub(crate) struct ListingViewProps {
+    pub listing: ListingProps,
+    pub filter: String,
+    pub on_filter: Callback<String>,
 }
 
-pub(crate) fn listing_view(props: &ListingProps) -> Html {
+/// The Yew component used to mount the repository index into the DOM. The
+/// markup lives in the plain `listing_view` function below so it can be
+/// exercised without a renderer.
+#[function_component(ListingView)]
+pub(crate) fn listing_view_component(props: &ListingViewProps) -> Html {
+    let oninput = {
+        let on_filter = props.on_filter.clone();
+        Callback::from(move |event: InputEvent| {
+            use wasm_bindgen::JsCast;
+            if let Some(input) = event
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+            {
+                on_filter.emit(input.value());
+            }
+        })
+    };
+    listing_view(&props.listing, &props.filter, &oninput)
+}
+
+/// Keep only the repositories matching `query`, case-insensitively
+fn filter_groups(groups: &[RepoGroup], query: &str) -> Vec<RepoGroup> {
+    let needle = query.trim().to_lowercase();
+    groups
+        .iter()
+        .filter_map(|group| {
+            let section_matches = group.section.to_lowercase().contains(&needle);
+            let repos = group
+                .repos
+                .iter()
+                .filter(|repo| {
+                    needle.is_empty()
+                        || section_matches
+                        || repo.name.to_lowercase().contains(&needle)
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            (!repos.is_empty()).then(|| RepoGroup {
+                section: group.section.clone(),
+                repos,
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn listing_view(
+    props: &ListingProps,
+    query: &str,
+    oninput: &Callback<InputEvent>,
+) -> Html {
     let ListingProps { groups } = props;
+    let groups = filter_groups(groups, query);
 
     html! {
         <>
-            <h3 class="summary-heading">{ "Repositories" }</h3>
+            <div class="listing-header">
+                <h3 class="summary-heading">{ "Repositories" }</h3>
+                <input
+                    type="search"
+                    class="listing-search"
+                    placeholder="Filter repositories"
+                    aria-label="Filter repositories"
+                    value={query.to_string()}
+                    oninput={oninput.clone()}
+                />
+            </div>
             if groups.is_empty() {
-                <p class="msg">{ "No repositories found." }</p>
+                <p class="msg">
+                    if query.trim().is_empty() {
+                        { "No repositories found." }
+                    } else {
+                        { format!("No repositories match \"{}\".", query.trim()) }
+                    }
+                </p>
             } else {
                 <table class="summary-table repo-listing">
                     <thead>
@@ -161,13 +229,22 @@ mod tests {
 
     /// Render `ListingView` to a static HTML string via SSR, breaking adjacent
     /// tags onto their own lines. See `render::tag` for why we go through SSR.
-    fn render(props: ListingProps) -> String {
+    fn render_filtered(props: ListingProps, filter: &str) -> String {
+        let filter = filter.to_string();
         let html = futures::executor::block_on(
-            yew::ServerRenderer::<ListingView>::with_props(move || props)
-                .hydratable(false)
-                .render(),
+            yew::ServerRenderer::<ListingView>::with_props(move || ListingViewProps {
+                listing: props,
+                filter,
+                on_filter: Callback::from(|_| ()),
+            })
+            .hydratable(false)
+            .render(),
         );
         html.replace("><", ">\n<")
+    }
+
+    fn render(props: ListingProps) -> String {
+        render_filtered(props, "")
     }
 
     fn groups(json: &str) -> Vec<RepoGroup> {
@@ -237,6 +314,47 @@ mod tests {
     #[test]
     fn rejects_the_old_flat_array_of_paths() {
         assert!(parse_listing(r#"["public/foo.git"]"#).is_err());
+    }
+
+    /// Filtering is case-insensitive, keeps the file's order, and drops
+    /// sections whose repositories all miss.
+    #[test]
+    fn filters_repositories_and_empty_sections() {
+        let groups = groups(
+            r#"[
+                {"public": ["foo.git", "bar.git"]},
+                {"private": ["secret.git"]}
+            ]"#,
+        );
+        let filtered = filter_groups(&groups, "OO");
+        assert_eq!(sections(&filtered), ["public"]);
+        assert_eq!(names(&filtered[0]), ["foo.git"]);
+
+        assert!(filter_groups(&groups, "nothing").is_empty());
+    }
+
+    /// A query naming a section keeps every repository in it.
+    #[test]
+    fn section_name_matches_all_its_repositories() {
+        let groups = groups(r#"[{"public": ["foo.git", "bar.git"]}]"#);
+        let filtered = filter_groups(&groups, "public");
+        assert_eq!(names(&filtered[0]), ["foo.git", "bar.git"]);
+    }
+
+    #[test]
+    fn test_listing_html_filtered() {
+        insta::assert_snapshot!(render_filtered(
+            parse_listing(r#"[{"": ["top.git"]}, {"public": ["foo.git", "bar.git"]}]"#).unwrap(),
+            "foo",
+        ));
+    }
+
+    #[test]
+    fn test_listing_html_no_matches() {
+        insta::assert_snapshot!(render_filtered(
+            parse_listing(r#"[{"public": ["foo.git", "bar.git"]}]"#).unwrap(),
+            "nothing",
+        ));
     }
 
     #[test]

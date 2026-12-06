@@ -2,7 +2,10 @@
 source: src/render/listing.rs
 expression: "render(parse_listing(r#\"[{\"\": [\"top.git\"]}, {\"public\": [\"foo.git\", \"bar.git\"]}]\"#).unwrap())"
 ---
+<div class="listing-header">
 <h3 class="summary-heading">Repositories</h3>
+<input value="" type="search" placeholder="Filter repositories" aria-label="Filter repositories" class="listing-search">
+</div>
 <table class="summary-table repo-listing">
 <thead>
 <tr>

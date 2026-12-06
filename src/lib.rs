@@ -32,8 +32,8 @@ use render::tag::TagView;
 use render::tree::TreeView;
 use route::{
     IndexRoute, LineRange, LoadedView, PathRoute, RefKind, Route, active_tab, build_route,
-    encode_component, index_url, log_url, parse_hash, parse_index_hash, path_route,
-    resolve_display_head, split_repo_url,
+    encode_component, index_filter_url, index_url, log_url, parse_hash, parse_index_hash,
+    path_route, resolve_display_head, split_repo_url,
 };
 use stats::format_stats;
 use std::cell::{Cell, RefCell};
@@ -204,6 +204,22 @@ fn app() -> Html {
     // The breadcrumb / ref-label shown in `#path-bar`, resolved per route.
     let path_bar = use_state(|| PathBar::Hidden);
 
+    // Typing in the index's search box is a route change: the filter lives in
+    // the hash, and `App` owns the hash. Update both together so the URL and
+    // the rendered list cannot disagree, without adding a history entry.
+    let on_index_filter = {
+        let hash = hash.clone();
+        Callback::from(move |filter: String| {
+            let section = match parse_index_hash(&hash) {
+                IndexRoute::Listing { section, .. } => section,
+                IndexRoute::About => String::new(),
+            };
+            let next = index_filter_url(&section, &filter);
+            render::replace_hash(&next);
+            hash.set(next);
+        })
+    };
+
     // Mount: register the hashchange listener and kick off the repo load (or
     // the repository index when the URL doesn't name a repo).
     {
@@ -293,7 +309,7 @@ fn app() -> Html {
         let hash = (*hash).clone();
         use_effect_with((listing_loaded, hash), move |(listing_loaded, hash)| {
             if *listing_loaded
-                && let IndexRoute::Listing { section } = parse_index_hash(hash)
+                && let IndexRoute::Listing { section, .. } = parse_index_hash(hash)
                 && !section.is_empty()
                 && let Some(document) = web_sys::window().and_then(|window| window.document())
                 && let Some(target) = document.get_element_by_id(&section)
@@ -380,7 +396,11 @@ fn app() -> Html {
                             html! { <RouteView bundle={b.clone()} hash={(*hash).clone()} /> }
                         }
                         Content::Index(props) => html! {
-                            <IndexView listing={props.clone()} hash={(*hash).clone()} />
+                            <IndexView
+                                listing={props.clone()}
+                                hash={(*hash).clone()}
+                                on_filter={on_index_filter.clone()}
+                            />
                         },
                         Content::Error(e) => html! { <p class="msg error">{ e.clone() }</p> },
                         Content::NotFound { repo, path } => html! {
@@ -405,6 +425,8 @@ fn app() -> Html {
 struct IndexViewProps {
     listing: ListingProps,
     hash: String,
+    /// Called with the search box's new contents; `App` turns it into a hash.
+    on_filter: Callback<String>,
 }
 
 /// The repository index's content: the listing, or the about page when its tab
@@ -412,10 +434,15 @@ struct IndexViewProps {
 /// plain two-way switch rather than a [`RouteView`].
 #[function_component(IndexView)]
 fn index_view(props: &IndexViewProps) -> Html {
-    if matches!(parse_index_hash(&props.hash), IndexRoute::About) {
-        html! { <IndexAboutView /> }
-    } else {
-        html! { <ListingView ..props.listing.clone() /> }
+    match parse_index_hash(&props.hash) {
+        IndexRoute::About => html! { <IndexAboutView /> },
+        IndexRoute::Listing { filter, .. } => html! {
+            <ListingView
+                listing={props.listing.clone()}
+                {filter}
+                on_filter={props.on_filter.clone()}
+            />
+        },
     }
 }
 

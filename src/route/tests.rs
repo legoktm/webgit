@@ -18,7 +18,7 @@ fn test_parse_hash_summary() {
 /// The section a listing hash names, or `None` for the about page.
 fn index_section(hash: &str) -> Option<String> {
     match parse_index_hash(hash) {
-        IndexRoute::Listing { section } => Some(section),
+        IndexRoute::Listing { section, .. } => Some(section),
         IndexRoute::About => None,
     }
 }
@@ -39,12 +39,50 @@ fn test_parse_index_hash() {
     assert_eq!(index_section("#public"), Some(String::new()));
 }
 
+/// The search box's contents ride in the listing hash as `?filter=`, and must
+/// not be mistaken for part of the section prefix.
+#[test]
+fn test_parse_index_hash_filter() {
+    fn parts(hash: &str) -> (String, String) {
+        match parse_index_hash(hash) {
+            IndexRoute::Listing { section, filter } => (section, filter),
+            IndexRoute::About => panic!("not a listing"),
+        }
+    }
+    assert_eq!(parts("#!/index?filter=foo"), (String::new(), "foo".into()));
+    assert_eq!(
+        parts("#!/index/public?filter=hello%20world"),
+        ("public".into(), "hello world".into())
+    );
+    assert_eq!(
+        parts("#!/index/a/b?filter=x&y=1"),
+        ("a/b".into(), "x".into())
+    );
+    assert_eq!(parts("#!/index?filter="), (String::new(), String::new()));
+    assert_eq!(
+        index_section("#!/index/public?filter=foo"),
+        Some("public".into())
+    );
+}
+
 #[test]
 fn test_index_url_round_trips() {
     assert_eq!(index_url(""), "#!/index");
     assert_eq!(index_url("public"), "#!/index/public");
     for section in ["public", "a/b", "with space", "q?x", "100%"] {
         assert_eq!(index_section(&index_url(section)).as_deref(), Some(section));
+    }
+    for filter in ["foo", "hello world", "a&b", "q?x", "100%"] {
+        match parse_index_hash(&index_filter_url("a/b", filter)) {
+            IndexRoute::Listing {
+                section,
+                filter: got,
+            } => {
+                assert_eq!(section, "a/b");
+                assert_eq!(got, filter);
+            }
+            IndexRoute::About => panic!("not a listing"),
+        }
     }
 }
 

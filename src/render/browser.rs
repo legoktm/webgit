@@ -137,3 +137,21 @@ pub(crate) fn download_bytes(name: &str, mime: &str, data: &[u8]) {
             win.set_timeout_with_callback_and_timeout_and_arguments_0(revoke.unchecked_ref(), 0);
     }
 }
+
+/// Replace the URL's hash in place with `history.replaceState`
+pub(crate) fn replace_hash(hash: &str) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let location = window.location();
+    let (Ok(pathname), Ok(search)) = (location.pathname(), location.search()) else {
+        return;
+    };
+    if let Ok(history) = window.history() {
+        let _ = history.replace_state_with_url(
+            &wasm_bindgen::JsValue::NULL,
+            "",
+            Some(&format!("{pathname}{search}{hash}")),
+        );
+    }
+}

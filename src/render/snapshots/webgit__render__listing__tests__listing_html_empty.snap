@@ -2,5 +2,8 @@
 source: src/render/listing.rs
 expression: "render(ListingProps { groups: vec![] })"
 ---
+<div class="listing-header">
 <h3 class="summary-heading">Repositories</h3>
+<input value="" type="search" placeholder="Filter repositories" aria-label="Filter repositories" class="listing-search">
+</div>
 <p class="msg">No repositories found.</p>

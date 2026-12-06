@@ -20,7 +20,8 @@ pub(crate) use legacy::{PathRoute, path_route, split_repo_url};
 pub(crate) use load::{LoadedView, RefKind, build_route, resolve_display_head};
 
 use crate::render::log::PAGE_SIZE;
-use encode::{decode_component, decode_path};
+pub(crate) use encode::decode_component;
+use encode::decode_path;
 
 pub(crate) enum RefsRoute {
     All,
@@ -117,14 +118,16 @@ fn strip_route_prefix<'a>(hash: &'a str, prefix: &str, seps: &[char]) -> Option<
 /// before either hash is read, and neither one's routes exist in the other.
 ///
 /// ```text
-/// #!/index[/<section>]             the listing, scrolled to a section
-/// #!/about                         the viewer-wide about page
+/// #!/index[/<section>][?filter=<term>]   the listing, scrolled to a section
+/// #!/about                               the viewer-wide about page
 /// ```
 pub(crate) enum IndexRoute {
     /// The listing. `section` is the prefix heading to scroll to, empty for the
-    /// top of the page.
+    /// top of the page; `filter` is the search box's contents at the time the
+    /// URL was written.
     Listing {
         section: String,
+        filter: String,
     },
     About,
 }
@@ -139,15 +142,42 @@ pub(crate) fn index_url(section: &str) -> String {
     }
 }
 
+/// The listing's hash with a search filter attached as its query, so the
+/// filtered view can be bookmarked. The filter is encoded like any other
+/// interpolated value.
+pub(crate) fn index_filter_url(section: &str, filter: &str) -> String {
+    let base = index_url(section);
+    if filter.is_empty() {
+        base
+    } else {
+        format!("{base}?filter={}", encode_component(filter))
+    }
+}
+
 /// Parse `location.hash` on the repository index; see [`IndexRoute`].
 pub(crate) fn parse_index_hash(hash: &str) -> IndexRoute {
     if hash == "#!/about" {
         return IndexRoute::About;
     }
-    let section = strip_route_prefix(hash, "#!/index", &['/'])
-        .map(|rest| decode_path(rest.trim_start_matches('/')))
+    let Some(rest) = strip_route_prefix(hash, "#!/index", &['/', '?']) else {
+        return IndexRoute::Listing {
+            section: String::new(),
+            filter: String::new(),
+        };
+    };
+    let (path, query) = match rest.split_once('?') {
+        Some((path, query)) => (path, query),
+        None => (rest, ""),
+    };
+    let filter = query
+        .split('&')
+        .find_map(|part| part.strip_prefix("filter="))
+        .map(decode_component)
         .unwrap_or_default();
-    IndexRoute::Listing { section }
+    IndexRoute::Listing {
+        section: decode_path(path.trim_start_matches('/')),
+        filter,
+    }
 }
 
 /// Parse `location.hash` into the route it names.
