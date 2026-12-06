@@ -1,0 +1,10 @@
+---
+source: src/render/loading.rs
+expression: "render(LoadingProps\n{ clone_url: Some(\"https://example.org/repo.git\".to_string()), })"
+---
+<p class="msg">Loading repository <span aria-label="Loading" class="loading-dots">
+</span>
+</p>
+<h3 class="summary-heading">Clone</h3>
+<p class="msg">Large repositories can take a while to open. To work with it locally:</p>
+<div class="clone-url">git clone https://example.org/repo.git</div>

@@ -1,0 +1,7 @@
+---
+source: src/render/loading.rs
+expression: "render(LoadingProps { clone_url: None })"
+---
+<p class="msg">Loading <span aria-label="Loading" class="loading-dots">
+</span>
+</p>

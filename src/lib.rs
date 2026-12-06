@@ -21,6 +21,7 @@ use render::blame::BlameView;
 use render::blob::BlobView;
 use render::commit::CommitView;
 use render::listing::{ListingProps, ListingView, parse_listing};
+use render::loading::LoadingView;
 use render::log::LogView;
 use render::readme::ReadmeView;
 use render::refs_all::RefsAllView;
@@ -199,8 +200,10 @@ fn app() -> Html {
         use_state(move || translated.unwrap_or_else(current_hash))
     };
     // Repo mode vs the repository index (no repo in the URL). Gates the
-    // repo-scoped chrome (nav tabs, fetch stats).
-    let is_repo = resolve_repo_url(&web_sys::window().expect("no window")).is_some();
+    // repo-scoped chrome (nav tabs, fetch stats). The URL is also known before
+    // the repository finishes opening, so the loading view can offer it.
+    let repo_url = resolve_repo_url(&web_sys::window().expect("no window"));
+    let is_repo = repo_url.is_some();
     // The breadcrumb / ref-label shown in `#path-bar`, resolved per route.
     let path_bar = use_state(|| PathBar::Hidden);
 
@@ -391,7 +394,9 @@ fn app() -> Html {
             <div id="content">
                 {
                     match &*content {
-                        Content::Loading => html! { <p class="msg">{ render::loading_dots() }</p> },
+                        Content::Loading => html! {
+                            <LoadingView clone_url={repo_url.clone()} />
+                        },
                         Content::Repo(b) => {
                             html! { <RouteView bundle={b.clone()} hash={(*hash).clone()} /> }
                         }

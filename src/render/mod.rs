@@ -11,6 +11,7 @@ pub(crate) mod blame;
 pub(crate) mod blob;
 pub(crate) mod commit;
 pub(crate) mod listing;
+pub(crate) mod loading;
 pub(crate) mod log;
 pub(crate) mod markdown;
 pub(crate) mod readme;
