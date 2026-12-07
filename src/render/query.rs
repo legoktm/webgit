@@ -6,6 +6,7 @@ use super::refs_table::{RefMeta, RefRow};
 use super::short_hash;
 use super::time::Age;
 use crate::cache::CachingRepo;
+use crate::mailmap::LazyMailmap;
 use gib::object::{Commit, ObjectId};
 use gib::reference::{RefEntry, RefName, RefTarget};
 use gib_mailmap::Mailmap;
@@ -73,8 +74,13 @@ pub(crate) async fn commit_for_entry(entry: &RefEntry, repo: &CachingRepo) -> Op
 pub(crate) async fn fetch_ref_rows(
     refs: &[(String, RefEntry)],
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
 ) -> Vec<RefRow> {
+    if refs.is_empty() {
+        return Vec::new();
+    }
+    let mailmap = mailmap.get().await;
+    let mailmap = &*mailmap;
     futures::future::join_all(refs.iter().map(|(short, entry)| {
         let short = short.clone();
         async move {
@@ -145,9 +151,14 @@ impl<T> InOrder<T> {
 pub(crate) async fn fetch_ref_rows_each(
     refs: &[(String, RefEntry)],
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     on_row: impl Fn(usize, RefRow),
 ) {
+    if refs.is_empty() {
+        return;
+    }
+    let mailmap = mailmap.get().await;
+    let mailmap = &*mailmap;
     let reveal = InOrder::new(refs.len());
     let (reveal, on_row) = (&reveal, &on_row);
 
@@ -240,12 +251,14 @@ pub(crate) fn mapped_ident(name: &[u8], email: &[u8], mailmap: &Mailmap) -> (Str
 pub(crate) async fn walk_commits_streamed(
     head_commit: &Commit,
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     path: Option<&str>,
     skip: usize,
     limit: usize,
     on_batch: impl Fn(&[CommitRow]),
 ) -> (Vec<CommitRow>, bool) {
+    let mailmap = mailmap.get().await;
+    let mailmap = &*mailmap;
     let page = gib_log::walk_commits(head_commit, repo, path, skip, limit, |commits| {
         on_batch(&commit_rows(commits, mailmap));
     })
@@ -269,10 +282,12 @@ pub(crate) async fn walk_commits_streamed(
 pub(crate) async fn recent_commits(
     head_commit: &Commit,
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     limit: usize,
     on_batch: impl Fn(&[CommitRow]),
 ) -> Vec<CommitRow> {
+    let mailmap = mailmap.get().await;
+    let mailmap = &*mailmap;
     let commits = gib_log::recent_commits(head_commit, repo, limit, |commits| {
         on_batch(&commit_rows(commits, mailmap));
     })

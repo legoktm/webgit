@@ -1,13 +1,13 @@
+use crate::mailmap::LazyMailmap;
 use crate::{
     cache::CachingRepo,
     render::{RefRow, collect_refs, fetch_ref_rows, tags_section},
 };
-use gib_mailmap::Mailmap;
 use yew::prelude::*;
 
 pub(crate) async fn build_refs_tags(
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     repo_name: &str,
 ) -> RefsTagsProps {
     let (_, tags) = collect_refs(repo).await;

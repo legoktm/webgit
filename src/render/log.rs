@@ -1,3 +1,4 @@
+use crate::mailmap::LazyMailmap;
 use crate::{
     cache::CachingRepo,
     render::{
@@ -7,7 +8,6 @@ use crate::{
     route::log_url,
 };
 use gib::object::Commit;
-use gib_mailmap::Mailmap;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use yew::prelude::*;
@@ -31,7 +31,7 @@ pub(crate) struct LogQuery<'a> {
 pub(crate) async fn build_log(
     head_commit: &Commit,
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     query: &LogQuery<'_>,
     on_partial: impl Fn(LogProps),
 ) -> LogProps {

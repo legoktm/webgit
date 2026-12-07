@@ -1,15 +1,15 @@
 use crate::cache::CachingRepo;
 use crate::error::GitContext;
+use crate::mailmap::LazyMailmap;
 use crate::render::snapshot::snapshot_file_name;
 use crate::render::{format_datetime, mapped_ident};
 use crate::route::SnapshotFormat;
 use gib::reference::RefName;
-use gib_mailmap::Mailmap;
 use yew::prelude::*;
 
 pub(crate) async fn build_tag(
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     tag: String,
     repo_name: &str,
 ) -> anyhow::Result<TagProps> {
@@ -32,28 +32,30 @@ pub(crate) async fn build_tag(
     // tagger and message. Lightweight tags point straight at the commit and
     // have no metadata of their own, so fall back to the commit's details.
     match object.tag() {
-        Ok(tag_obj) => Ok(TagProps {
-            snapshot_name: snapshot_file_name(repo_name, &tag, SnapshotFormat::TarGz),
-            bundle_name: snapshot_file_name(repo_name, &tag, SnapshotFormat::Bundle),
-            name: tag.clone(),
-            date: format_datetime(
+        Ok(tag_obj) => {
+            let mailmap = mailmap.get().await;
+            let tagger_name = mapped_ident(
                 tag_obj
-                    .date()
-                    .ok_or_else(|| anyhow::anyhow!("no date on tag {tag}"))?,
-            ),
-            tagger_name: Some(
-                mapped_ident(
+                    .tagger_name()
+                    .ok_or_else(|| anyhow::anyhow!("no tagger on {tag}"))?,
+                tag_obj.tagger_email().unwrap_or_default(),
+                &mailmap,
+            )
+            .0;
+            Ok(TagProps {
+                snapshot_name: snapshot_file_name(repo_name, &tag, SnapshotFormat::TarGz),
+                bundle_name: snapshot_file_name(repo_name, &tag, SnapshotFormat::Bundle),
+                name: tag.clone(),
+                date: format_datetime(
                     tag_obj
-                        .tagger_name()
-                        .ok_or_else(|| anyhow::anyhow!("no tagger on {tag}"))?,
-                    tag_obj.tagger_email().unwrap_or_default(),
-                    mailmap,
-                )
-                .0,
-            ),
-            commit: commit.id().to_string(),
-            contents: Some(String::from_utf8_lossy(tag_obj.message()).into_owned()),
-        }),
+                        .date()
+                        .ok_or_else(|| anyhow::anyhow!("no date on tag {tag}"))?,
+                ),
+                tagger_name: Some(tagger_name),
+                commit: commit.id().to_string(),
+                contents: Some(String::from_utf8_lossy(tag_obj.message()).into_owned()),
+            })
+        }
         Err(_) => Ok(TagProps {
             snapshot_name: snapshot_file_name(repo_name, &tag, SnapshotFormat::TarGz),
             bundle_name: snapshot_file_name(repo_name, &tag, SnapshotFormat::Bundle),

@@ -5,6 +5,7 @@ use super::{RefsRoute, Route, SnapshotFormat, parse_hash};
 use crate::RepoBundle;
 use crate::cache::CachingRepo;
 use crate::error::GitContext;
+use crate::mailmap::LazyMailmap;
 use crate::render::about::{AboutProps, build_about};
 use crate::render::blame::{BlameProps, BlameTarget, build_blame};
 use crate::render::blob::{BlobProps, build_blob_props};
@@ -22,7 +23,6 @@ use crate::render::{commit_for_entry, head_branch_name};
 use gib::object::{ObjectId, ObjectIdPrefix, Tree, TreeEntryType};
 use gib::reference::RefName;
 use gib_bundle::BundleRef;
-use gib_mailmap::Mailmap;
 
 // ---------------------------------------------------------------------------
 // Tree / blob walking
@@ -215,7 +215,7 @@ pub(crate) async fn build_route(
     let repo = &bundle.repo;
     let head_commit: &gib::object::Commit = &bundle.head_commit;
     let root_tree: &Tree = &bundle.root_tree;
-    let mailmap: &Mailmap = &bundle.mailmap;
+    let mailmap: &LazyMailmap = &bundle.mailmap;
     let clone_url = &bundle.clone_url;
     let repo_name = &bundle.repo_name;
 

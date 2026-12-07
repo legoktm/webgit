@@ -22,11 +22,11 @@ use stream::stream_diff;
 
 use crate::cache::CachingRepo;
 use crate::error::GitContext;
+use crate::mailmap::LazyMailmap;
 use crate::render::{format_datetime, mapped_ident};
 use crate::route::DiffView;
 use gib::error::Error as GitError;
 use gib::object::{ObjectId, ObjectIdPrefix, PrefixResolution, Tree};
-use gib_mailmap::Mailmap;
 use gib_patch::{FileDiff, LineKind, PatchLine, PatchMeta};
 use std::cell::RefCell;
 use yew::prelude::*;
@@ -107,7 +107,7 @@ pub(crate) struct CommitProps {
 /// value is the complete view.
 pub(crate) async fn build_commit(
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     sha: &str,
     url_sha: &str,
     view: DiffView,
@@ -144,11 +144,14 @@ pub(crate) async fn build_commit(
         .collect();
 
     // The metadata is ready well before the diff; emit it now so the header
-    // table and message paint while the diff blobs are still loading.
+    // table and message paint while the diff blobs are still loading. This is
+    // the first point that needs contact rewriting, so it is where `.mailmap`
+    // is finally read.
+    let mailmap = mailmap.get().await;
     let (author_name, author_email) =
-        mapped_ident(commit.author_name(), commit.author_email(), mailmap);
+        mapped_ident(commit.author_name(), commit.author_email(), &mailmap);
     let (committer_name, committer_email) =
-        mapped_ident(commit.committer_name(), commit.committer_email(), mailmap);
+        mapped_ident(commit.committer_name(), commit.committer_email(), &mailmap);
 
     let base = CommitProps {
         meta: PatchMeta::from_commit(&commit),

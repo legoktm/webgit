@@ -1,4 +1,5 @@
 use crate::cache::CachingRepo;
+use crate::mailmap::LazyMailmap;
 use crate::render::blob::{MAX_BLOB_BYTES, MAX_BLOB_LINES, count_lines, split_lines};
 use crate::render::{
     anchored, commit_first_line, format_datetime, is_binary, line_click_handler, mapped_ident,
@@ -102,7 +103,7 @@ pub(crate) struct BlameTarget<'a> {
 /// reader looking at nothing for as long as the file's history is deep.
 pub(crate) async fn build_blame(
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     target: BlameTarget<'_>,
     on_partial: impl Fn(BlameProps),
 ) -> Result<BlameProps, BlameError> {
@@ -172,7 +173,7 @@ const DETAIL_BATCH: usize = 10;
 /// Fill in each run's hover detail, streaming partials as the batches land.
 async fn fill_details(
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     props: &mut BlameProps,
     on_partial: impl Fn(BlameProps),
 ) {
@@ -183,6 +184,14 @@ async fn fill_details(
         .map(|run| run.commit)
         .filter(|&id| seen.insert(id))
         .collect();
+
+    // Nothing to attribute means no contact to format, and no reason to read
+    // `.mailmap` at all.
+    if wanted.is_empty() {
+        return;
+    }
+    let mailmap = mailmap.get().await;
+    let mailmap = &*mailmap;
 
     let mut details: BTreeMap<ObjectId, String> = BTreeMap::new();
     for chunk in wanted.chunks(DETAIL_BATCH) {

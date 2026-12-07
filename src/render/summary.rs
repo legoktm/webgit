@@ -1,3 +1,4 @@
+use crate::mailmap::LazyMailmap;
 use crate::{
     cache::CachingRepo,
     render::{
@@ -7,7 +8,6 @@ use crate::{
     },
 };
 use gib::object::Commit;
-use gib_mailmap::Mailmap;
 use std::cell::RefCell;
 use std::rc::Rc;
 use yew::prelude::*;
@@ -29,7 +29,7 @@ use yew::prelude::*;
 pub(crate) async fn build_summary(
     head_commit: &Commit,
     repo: &CachingRepo,
-    mailmap: &Mailmap,
+    mailmap: &LazyMailmap,
     clone_url: &str,
     repo_name: &str,
     on_partial: impl Fn(SummaryProps),

@@ -6,6 +6,7 @@ mod error;
 mod fetch;
 mod fs;
 mod import;
+mod mailmap;
 mod render;
 mod route;
 mod stats;
@@ -14,8 +15,8 @@ use cache::CachingRepo;
 use error::GitContext;
 use fs::{HttpDirectory, HttpFilesystem};
 use gib::Repo;
-use gib::object::{Commit, Tree, TreeEntryType};
-use gib_mailmap::Mailmap;
+use gib::object::{Commit, Tree};
+use mailmap::LazyMailmap;
 use render::about::{AboutProps, AboutView, build_index_about};
 use render::blame::BlameView;
 use render::blob::BlobView;
@@ -73,7 +74,7 @@ pub(crate) struct RepoBundle {
     pub(crate) repo: Rc<CachingRepo>,
     pub(crate) head_commit: Rc<Commit>,
     pub(crate) root_tree: Rc<Tree>,
-    pub(crate) mailmap: Rc<Mailmap>,
+    pub(crate) mailmap: Rc<LazyMailmap>,
     pub(crate) clone_url: Rc<String>,
     /// The repository's name, resolved once from the URL — what snapshots are
     /// named after. See [`repo_name`].
@@ -138,42 +139,18 @@ async fn load_repo_bundle(url: String) -> anyhow::Result<RepoBundle> {
         .tree()
         .map_err(|e| anyhow::anyhow!("Root object is not a tree: {e:?}"))?;
 
-    let mailmap = load_mailmap(&root_tree, &repo).await;
+    let repo = Rc::new(repo);
+    let root_tree = Rc::new(root_tree);
+    let mailmap = Rc::new(LazyMailmap::new(repo.clone(), root_tree.clone()));
 
     Ok(RepoBundle {
-        repo: Rc::new(repo),
+        repo,
         head_commit: Rc::new(commit),
-        root_tree: Rc::new(root_tree),
-        mailmap: Rc::new(mailmap),
+        root_tree,
+        mailmap,
         repo_name: Rc::new(repo_name(&url)),
         clone_url: Rc::new(url),
     })
-}
-
-/// Read `HEAD:.mailmap`
-async fn load_mailmap(root_tree: &Tree, repo: &CachingRepo) -> Mailmap {
-    let Some(entry) = root_tree
-        .entries()
-        .find(|e| e.name() == gib_mailmap::MAILMAP.as_bytes())
-    else {
-        return Mailmap::default();
-    };
-    if !matches!(
-        entry.entry_type(),
-        TreeEntryType::File | TreeEntryType::Executable
-    ) {
-        return Mailmap::default();
-    }
-    match repo.lookup_object(entry.id()).await {
-        Ok(object) => match object.blob() {
-            Ok(blob) => Mailmap::parse(blob.data()),
-            Err(_) => Mailmap::default(),
-        },
-        Err(e) => {
-            console_log(&format!("webgit: could not read .mailmap: {e:?}"));
-            Mailmap::default()
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
