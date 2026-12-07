@@ -38,11 +38,5 @@ fn main() {
     build.compile("gib_xdiff");
 
     println!("cargo:rerun-if-changed={}", shim.display());
-    for source in SOURCES {
-        println!("cargo:rerun-if-changed={}", vendor.join(source).display());
-    }
-    println!(
-        "cargo:rerun-if-changed={}",
-        vendor.join("xdiff.h").display()
-    );
+    println!("cargo:rerun-if-changed={}", vendor.display());
 }
