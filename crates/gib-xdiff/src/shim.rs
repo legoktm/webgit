@@ -103,18 +103,6 @@ pub unsafe extern "C" fn gib_xdiff_free(ptr: *mut u8) {
     }
 }
 
-/// xdiff's `XDL_BUG`: an invariant it considers impossible has been violated.
-/// git calls `die()` here; a panic is the closest thing that does not continue
-/// into undefined behaviour.
-///
-/// # Safety
-///
-/// Called only by xdiff, which passes a static C string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gib_xdiff_bug(_msg: *const u8) -> ! {
-    panic!("xdiff reported a violated internal invariant");
-}
-
 // ---------------------------------------------------------------------------
 // String functions, for wasm only
 // ---------------------------------------------------------------------------

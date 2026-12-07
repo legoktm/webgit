@@ -17,6 +17,7 @@
 
 /* clang keeps providing these in a freestanding build; they define nothing
  * that needs a hosted environment. */
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <limits.h>
@@ -28,17 +29,18 @@ void *gib_xdiff_malloc(size_t size);
 void *gib_xdiff_calloc(size_t nmemb, size_t size);
 void *gib_xdiff_realloc(void *ptr, size_t size);
 void gib_xdiff_free(void *ptr);
-void gib_xdiff_bug(const char *msg);
 
 #define xdl_malloc(x)		gib_xdiff_malloc(x)
 #define xdl_calloc(n, sz)	gib_xdiff_calloc(n, sz)
 #define xdl_realloc(ptr, x)	gib_xdiff_realloc(ptr, x)
 #define xdl_free(ptr)		gib_xdiff_free(ptr)
 
-/* xdiff calls this only on "can't happen" invariant failures, where git would
- * die(). Panicking is the closest equivalent that keeps us out of undefined
- * behaviour. */
-#define XDL_BUG(msg)		gib_xdiff_bug(msg)
+/*
+ * xdiff reports an internal error by returning the value its caller has to
+ * propagate. git's copy also prints the message, which we cannot do without a
+ * libc; the return value is the part that matters.
+ */
+#define XDL_BUG(n, ...)		return (n)
 
 /*
  * Rust's compiler-builtins supplies memcpy/memset/memcmp on wasm, but not the
@@ -62,6 +64,37 @@ int strncmp(const char *s1, const char *s2, size_t n);
 #define isalpha(c) ((((unsigned)(c) | 32u) - 'a') < 26u)
 
 #define XDL_UNUSED __attribute__((unused))
+
+/*
+ * Overflow-checked size arithmetic, matching the helpers in the vendored
+ * `git-xdiff.h`.
+ */
+static inline bool xdl_signed_add_overflows(long a, long b)
+{
+	return ((b > 0 && a > LONG_MAX - b) ||
+		(b < 0 && a < LONG_MAX - b));
+}
+
+static inline bool xdl_st_add_overflow(size_t a, size_t b, size_t *out)
+{
+	if (b > 0 && a > SIZE_MAX - b)
+		return true;
+
+	*out = a + b;
+	return false;
+}
+
+#define xdl_st_add3_overflow(a, b, c, out) \
+	xdl_st_add_overflow((a), (b), (out)) || \
+	xdl_st_add_overflow(*(out), (c), (out))
+
+#define xdl_st_add4_overflow(a, b, c, d, out) \
+	xdl_st_add3_overflow((a), (b), (c), (out)) || \
+	xdl_st_add_overflow(*(out), (d), (out))
+
+#define xdl_st_add5_overflow(a, b, c, d, e, out) \
+	xdl_st_add4_overflow((a), (b), (c), (d), (out)) || \
+	xdl_st_add_overflow(*(out), (e), (out))
 
 /*
  * `-I<regex>` support, which we do not expose: `xpparam_t::ignore_regex` is
