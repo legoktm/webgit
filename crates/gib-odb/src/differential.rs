@@ -140,12 +140,12 @@ fn all_objects_packed_and_loose() {
     check_all_objects(&test_repo, &open_odb(&test_repo));
 }
 
-/// With the offset cache disabled the index's offsets are read per lookup
-/// instead of held in memory; the answers must not change.
+/// Preloading the whole offset table is opt-in now. It must produce the same
+/// answers as the default lazy path, and keeps that code path covered.
 #[test]
-fn all_objects_without_offset_cache() {
+fn all_objects_with_preloaded_offset_cache() {
     let test_repo = packed_repo();
-    check_all_objects(&test_repo, &open_odb_with(&test_repo, 0));
+    check_all_objects(&test_repo, &open_odb_with(&test_repo, 64 * 1024 * 1024));
 }
 
 #[test]

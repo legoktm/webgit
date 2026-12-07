@@ -136,8 +136,8 @@ impl<F: FileSystem> ObjectDb<F> {
     /// Open the object database rooted at a repository's `objects/` directory.
     ///
     /// `index_offset_cache_max` bounds, in bytes, how much of the packs' offset
-    /// tables is held in memory; past it, offsets are read from the index file
-    /// per lookup instead.
+    /// tables is preloaded into memory. Zero (the facade's default) keeps all
+    /// offset reads lazy, through the packs' shared index page caches.
     pub async fn open(objects_dir: F::Directory, index_offset_cache_max: usize) -> OdbResult<Self> {
         let pack_dir = objects_dir.open_subdir(b"pack").await?;
         let pack_names = Self::discover_packs(&objects_dir, &pack_dir).await?;

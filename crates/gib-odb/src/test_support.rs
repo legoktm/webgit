@@ -6,7 +6,7 @@ use gib_fs::Directory;
 use gib_testkit::{TestFileSystem, TestRepo, TestRepoDirectory};
 
 /// The default index offset cache size, matching the facade's `RepoConfig`.
-const DEFAULT_OFFSET_CACHE_MAX: usize = 64 * 1024 * 1024;
+const DEFAULT_OFFSET_CACHE_MAX: usize = 0;
 
 pub(crate) fn objects_dir(test_repo: &TestRepo) -> TestRepoDirectory {
     block_on(test_repo.git_dir().open_subdir(b"objects")).unwrap()

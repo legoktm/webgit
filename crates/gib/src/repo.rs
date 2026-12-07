@@ -27,6 +27,11 @@ impl RepoConfig {
     }
 
     /// Set the maximum size of the cache that holds object offsets from pack index files.
+    ///
+    /// The default is zero: offset tables are not preloaded, and each lookup
+    /// reads just the offset it needs from the `.idx` through the pack's page
+    /// cache. A non-zero budget opts back into preloading whole tables, trading
+    /// a larger read at open time for fewer index reads later.
     pub fn index_offset_cache_max(&mut self, size: usize) -> &mut Self {
         self.index_offset_cache_max = size;
         self
@@ -41,10 +46,11 @@ impl RepoConfig {
 impl Default for RepoConfig {
     /// Creates a default [`RepoConfig`].
     ///
-    /// The default maximum size of the index offset cache is 64 MiB.
+    /// The index offset cache is disabled by default, so offset tables are read
+    /// lazily rather than downloaded in full when the repository is opened.
     fn default() -> Self {
         Self {
-            index_offset_cache_max: 64 * 1024 * 1024,
+            index_offset_cache_max: 0,
         }
     }
 }
@@ -285,6 +291,11 @@ mod tests {
     use crate::{reference::RefTarget, test::open_test_repo};
     use futures::executor::block_on;
     use gib_testkit::{TestFileSystem, TestRepo, make_basic_repo, make_file, make_packfile_repo};
+
+    #[test]
+    fn default_config_does_not_preload_offset_tables() {
+        assert_eq!(RepoConfig::default().index_offset_cache_max, 0);
+    }
 
     #[test]
     fn read_head() {
