@@ -2,7 +2,7 @@
 //! commit's own date beyond it, and the full `YYYY-MM-DD HH:MM:SS ±HH:MM` on
 //! the pages that show one timestamp rather than a column of them.
 
-fn age(dt: &jiff::Zoned) -> u64 {
+fn age(dt: &jiff::ZonedDateTime) -> u64 {
     let now_ms = js_sys::Date::now();
     let then_ms = dt.timestamp().as_millisecond() as f64;
     ((now_ms - then_ms) / 1000.0).max(0.0) as u64
@@ -20,7 +20,7 @@ pub(crate) struct Age {
 }
 
 impl Age {
-    pub(super) fn new(when: &jiff::Zoned) -> Self {
+    pub(super) fn new(when: &jiff::ZonedDateTime) -> Self {
         Self {
             secs: age(when),
             when: when.date(),
@@ -56,7 +56,7 @@ fn format_age(secs: u64, date: jiff::civil::Date) -> String {
 /// for the commit and tag metadata tables. Assembled by hand rather than via
 /// `strftime` — the pieces each `Display` in exactly the shape we need, except
 /// the offset, which jiff prints as `+01` where we want `+01:00`.
-pub(crate) fn format_datetime(dt: &jiff::Zoned) -> String {
+pub(crate) fn format_datetime(dt: &jiff::ZonedDateTime) -> String {
     let total = dt.offset().seconds();
     let sign = if total < 0 { '-' } else { '+' };
     let (hours, minutes) = (total.abs() / 3600, (total.abs() % 3600) / 60);
@@ -104,10 +104,10 @@ mod tests {
 
     #[test]
     fn test_format_datetime() {
-        fn at(secs: i64, offset_secs: i32) -> jiff::Zoned {
+        fn at(secs: i64, offset_secs: i32) -> jiff::ZonedDateTime {
             jiff::Timestamp::from_second(secs)
                 .unwrap()
-                .to_zoned(jiff::tz::TimeZone::fixed(
+                .to_zoned_datetime(jiff::tz::TimeZone::fixed(
                     jiff::tz::Offset::from_seconds(offset_secs).unwrap(),
                 ))
         }

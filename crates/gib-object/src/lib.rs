@@ -7,7 +7,7 @@
 
 use gib_parse::{ParseError, ParseResult};
 use jiff::{
-    Timestamp, Zoned,
+    Timestamp, ZonedDateTime,
     tz::{Offset, TimeZone},
 };
 use nom::{
@@ -290,7 +290,9 @@ pub fn parse_header(input: &[u8]) -> nom::IResult<&[u8], (ObjectSize, ObjectType
 }
 
 #[allow(clippy::type_complexity)]
-fn parse_author_committer_tagger(input: &[u8]) -> ParseResult<&[u8], (&[u8], &[u8], Zoned)> {
+fn parse_author_committer_tagger(
+    input: &[u8],
+) -> ParseResult<&[u8], (&[u8], &[u8], ZonedDateTime)> {
     (
         terminated(take_until(" <"), tag(" <")),
         terminated(take_until("> "), tag("> ")),
@@ -304,7 +306,7 @@ fn parse_author_committer_tagger(input: &[u8]) -> ParseResult<&[u8], (&[u8], &[u
                 let date = Timestamp::from_second(timestamp).ok()?;
                 let offset =
                     Offset::from_seconds(tz_sign * (3600 * tz_hour + 60 * tz_minute)).ok()?;
-                let author_date = date.to_zoned(TimeZone::fixed(offset));
+                let author_date = date.to_zoned_datetime(TimeZone::fixed(offset));
                 Some(author_date)
             }),
     )

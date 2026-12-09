@@ -4,7 +4,7 @@ use crate::{
     parse_author_committer_tagger,
 };
 use gib_parse::{ParseError, SubsliceRange};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use nom::{Parser, combinator::all_consuming};
 use std::ops::Range;
 
@@ -30,11 +30,11 @@ pub struct Commit {
     message: Range<usize>,
 
     /// The author date of the commit
-    author_date: Zoned,
+    author_date: ZonedDateTime,
 
     /// The commit date of the commit
     #[expect(clippy::struct_field_names)]
-    commit_date: Zoned,
+    commit_date: ZonedDateTime,
 
     additional_headers: Vec<RangeObjectHeader>,
 }
@@ -78,12 +78,12 @@ impl Commit {
     }
 
     /// The author date of the commit
-    pub fn author_date(&self) -> &Zoned {
+    pub fn author_date(&self) -> &ZonedDateTime {
         &self.author_date
     }
 
     /// The commit date of the commit
-    pub fn commit_date(&self) -> &Zoned {
+    pub fn commit_date(&self) -> &ZonedDateTime {
         &self.commit_date
     }
 
@@ -128,10 +128,10 @@ impl Commit {
         let mut parents: Vec<ObjectId> = Vec::new();
         let mut author_name: Option<&[u8]> = None;
         let mut author_email: Option<&[u8]> = None;
-        let mut author_date: Option<Zoned> = None;
+        let mut author_date: Option<ZonedDateTime> = None;
         let mut committer_name: Option<&[u8]> = None;
         let mut committer_email: Option<&[u8]> = None;
-        let mut commit_date: Option<Zoned> = None;
+        let mut commit_date: Option<ZonedDateTime> = None;
         let mut additional_headers: Vec<RangeObjectHeader> = Vec::new();
         for (range_header, header) in headers
             .iter()
@@ -211,7 +211,7 @@ a commit
         assert_eq!(
             commit.author_date,
             "2026-03-29T03:26:58+05:30[+05:30]"
-                .parse::<Zoned>()
+                .parse::<ZonedDateTime>()
                 .unwrap()
         );
         assert_eq!(
@@ -225,7 +225,7 @@ a commit
         assert_eq!(
             commit.commit_date,
             "2026-03-28T13:56:59-08:00[-08:00]"
-                .parse::<Zoned>()
+                .parse::<ZonedDateTime>()
                 .unwrap()
         );
         assert_eq!(str::from_utf8(commit.message()).unwrap(), "a commit\n");

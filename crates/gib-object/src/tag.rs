@@ -4,7 +4,7 @@ use crate::{
     parse_author_committer_tagger,
 };
 use gib_parse::{ParseError, SubsliceRange};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use nom::{Parser, combinator::all_consuming};
 use std::ops::Range;
 
@@ -32,7 +32,7 @@ pub struct Tag {
     message: Range<usize>,
 
     /// The tag date, if it exists
-    date: Option<Zoned>,
+    date: Option<ZonedDateTime>,
 
     additional_headers: Vec<RangeObjectHeader>,
 }
@@ -76,7 +76,7 @@ impl Tag {
     }
 
     /// The tag date, if it exists
-    pub fn date(&self) -> Option<&Zoned> {
+    pub fn date(&self) -> Option<&ZonedDateTime> {
         self.date.as_ref()
     }
 
@@ -121,7 +121,7 @@ impl Tag {
         let mut tag: Option<&[u8]> = None;
         let mut tagger_name: Option<&[u8]> = None;
         let mut tagger_email: Option<&[u8]> = None;
-        let mut tag_date: Option<Zoned> = None;
+        let mut tag_date: Option<ZonedDateTime> = None;
         let mut additional_headers = Vec::new();
         for (range_header, header) in raw_headers
             .iter()
@@ -198,7 +198,7 @@ a message
             tag.date,
             Some(
                 "2026-03-29T23:21:35+01:00[+01:00]"
-                    .parse::<Zoned>()
+                    .parse::<ZonedDateTime>()
                     .unwrap()
             )
         );
