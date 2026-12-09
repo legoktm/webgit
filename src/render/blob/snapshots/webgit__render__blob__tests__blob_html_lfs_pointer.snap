@@ -1,0 +1,9 @@
+---
+source: src/render/blob/tests.rs
+assertion_line: 142
+expression: "render_path(\"assets/movie.mp4\", LFS_POINTER)"
+---
+<div class="blob-info">blob: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391</div>
+<p class="msg">This file is stored in Git LFS.</p>
+<p class="msg">Size: 11.8 MB</p>
+<p class="msg">Checksum (sha256): 4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393</p>

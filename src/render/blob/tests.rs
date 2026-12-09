@@ -8,6 +8,11 @@ use super::*;
 /// [`ImageFormat::matches_magic`], which is all the classifier looks at.
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR";
 
+/// A canonical Git LFS pointer for a file a little under 12 MiB.
+const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/v1\n\
+oid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\n\
+size 12345678\n";
+
 /// Render `BlobView` to a static HTML string via SSR, breaking adjacent
 /// tags onto their own lines. See `render::tag` for why we go through SSR
 /// and why indentation is omitted.
@@ -130,6 +135,32 @@ fn test_blob_no_trailing_newline_keeps_last_line() {
     let with = render(b"one\ntwo\n");
     let without = render(b"one\ntwo");
     assert_eq!(with, without);
+}
+
+#[test]
+fn test_blob_html_lfs_pointer() {
+    insta::assert_snapshot!(render_path("assets/movie.mp4", LFS_POINTER));
+}
+
+/// A malformed pointer is ordinary-looking text, so the source view shows it
+/// instead of claiming the file is LFS-managed.
+#[test]
+fn test_blob_malformed_lfs_pointer_falls_back_to_text() {
+    let data = b"version https://git-lfs.github.com/spec/v1\noid nope\nsize 12\n";
+    assert!(matches!(
+        blob_content_source("assets/movie.mp4", data),
+        BlobContent::Text(_)
+    ));
+}
+
+/// The parser accepts empty input as the empty pointer; the classifier must
+/// not, or every empty file would read as an LFS file.
+#[test]
+fn test_blob_empty_is_not_an_lfs_pointer() {
+    assert!(matches!(
+        blob_content_source("file.txt", b""),
+        BlobContent::Text(_)
+    ));
 }
 
 /// A PNG header under a name that doesn't claim to be one: the NUL in it is

@@ -67,6 +67,7 @@ gib-xdiff = { path = "crates/gib-xdiff" }
 giallo = { git = "https://github.com/legoktm/giallo", branch = "webgit-render_lines", features = ["dump"] }
 gib-testkit = { path = "crates/gib-testkit" }
 git-version = "0.3.9"
+git-lfs-pointer = "0.18.0"
 hex = { version = "0.4.3", default-features = false, features = [] }
 hex-literal = "1.1.0"
 insta = "1"
@@ -163,6 +164,7 @@ serde.workspace = true
 serde_json.workspace = true
 yew = { workspace = true, features = ["csr"] }
 git-version.workspace = true
+git-lfs-pointer.workspace = true
 comrak.workspace = true
 giallo.workspace = true
 jiff.workspace = true

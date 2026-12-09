@@ -5,6 +5,7 @@ use super::{BlobContent, BlobProps, MAX_BLOB_BYTES, MAX_BLOB_LINES};
 use crate::render::markdown::MarkdownFrame;
 use crate::render::{anchored, line_click_handler, use_object_url, use_selection_scroll};
 use crate::route::LineRange;
+use crate::stats::format_bytes;
 use yew::prelude::*;
 
 /// The Yew component used to mount the blob view into the DOM.
@@ -78,6 +79,13 @@ pub(crate) fn blob_view(props: &BlobProps, url: &str) -> Html {
                 BlobContent::Image { .. } if url.is_empty() => html! {},
                 BlobContent::Image { .. } => html! {
                     <img class="blob-image" src={url.to_string()} alt={name.clone()} />
+                },
+                BlobContent::LfsPointer { oid, size } => html! {
+                    <>
+                        <p class="msg">{ "This file is stored in Git LFS." }</p>
+                        <p class="msg">{ format!("Size: {}", format_bytes(*size)) }</p>
+                        <p class="msg">{ "Checksum (sha256): " }{ oid }</p>
+                    </>
                 },
                 BlobContent::Binary { bytes } => html! {
                     <p class="msg">{ format!("Binary file ({bytes} bytes).") }</p>

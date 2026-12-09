@@ -18,6 +18,7 @@ use crate::render::is_binary;
 use crate::render::markdown::{LinkBase, markdown_to_html};
 use crate::route::{LineRange, blame_url, tree_url};
 use gib::object::ObjectId;
+use git_lfs_pointer::Pointer;
 use std::rc::Rc;
 use yew::prelude::*;
 
@@ -66,6 +67,9 @@ pub(crate) enum BlobContent {
     /// A raster format arrives here by being one; [`ImageFormat::Svg`] only by
     /// having been asked for with `?render=1`.
     Image { format: ImageFormat },
+    /// A Git LFS pointer: the SHA-256 of the file it stands in for and that
+    /// file's size in bytes.
+    LfsPointer { oid: String, size: u64 },
     /// A blob git's heuristic calls binary, with its size in bytes.
     Binary { bytes: usize },
     /// A blob over [`MAX_BLOB_BYTES`], with its size in bytes.
@@ -253,6 +257,9 @@ fn blob_content(filename: &str, data: &[u8], render: Option<&LinkBase>) -> BlobC
             format: ImageFormat::Svg,
         };
     }
+    if let Some((oid, size)) = lfs_pointer(data) {
+        return BlobContent::LfsPointer { oid, size };
+    }
     if is_binary(data) {
         return BlobContent::Binary { bytes: data.len() };
     }
@@ -271,6 +278,19 @@ fn blob_content(filename: &str, data: &[u8], render: Option<&LinkBase>) -> BlobC
         return BlobContent::Markdown(markdown_to_html(&text, base));
     }
     BlobContent::Text(split_lines(&text))
+}
+
+/// Read a blob as a Git LFS pointer.
+///
+/// Malformed pointers and ordinary content both fall through to the text view.
+/// Empty input is excluded because the pointer parser treats it as the empty
+/// pointer, which would otherwise claim every empty file in the repository.
+fn lfs_pointer(data: &[u8]) -> Option<(String, u64)> {
+    if data.is_empty() {
+        return None;
+    }
+    let pointer = Pointer::parse(data).ok()?;
+    Some((pointer.oid.to_string(), pointer.size))
 }
 
 /// Split a file into the lines a view renders, one per row.
