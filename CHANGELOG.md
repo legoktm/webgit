@@ -1,3 +1,11 @@
+## 0.2.4 / 2026-12-13
+* Allow filtering index listing
+* Add a clone URL to loading screen
+* Performance improvements through better lazy-loading
+* Update upstream xdiff code
+* Upgrade to jiff 1.0; bump other dependencies per `cargo audit`
+* Specially render LFS pointer files
+
 ## 0.2.3 / 2026-12-02
 
 * Performance improvements through better caching
