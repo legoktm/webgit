@@ -46,6 +46,10 @@ glue = next(
 if glue is None:
     sys.exit("postbuild: glue JS not found")
 
+wasm = next(assets.glob("webgit-*_bg.wasm"), None)
+if wasm is None:
+    sys.exit("postbuild: wasm-bindgen wasm not found")
+
 # Make the module boot itself when loaded as <script type="module" src=...>.
 # The Rust entrypoint is #[wasm_bindgen(start)], so __wbg_init() alone runs the
 # app; we only have to point it at the hashed wasm next to this module (the
@@ -54,7 +58,7 @@ with glue.open("a") as fh:
     fh.write(
         "\n// webgit: self-initialize, replacing Trunk's inline module loader.\n"
         "__wbg_init({ module_or_path: "
-        'new URL(import.meta.url.replace(/\\.js$/, "_bg.wasm")) });\n'
+        f'new URL("{wasm.name}", import.meta.url) }});\n'
     )
 
 # Recompute the subresource-integrity hash now that the file changed.

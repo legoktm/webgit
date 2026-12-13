@@ -23,6 +23,8 @@ esac
 echo "==> trunk build ($profile) -> $dist"
 trunk build "${build_args[@]}"
 
+rm -f "$dist/.trunk-lock"
+
 # --locked: the source is mounted read-only, so a lockfile update would fail
 # with a confusing permissions error rather than an honest one.
 #

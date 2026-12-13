@@ -5,7 +5,7 @@
 FROM registry.fedoraproject.org/fedora:44
 
 ARG GECKODRIVER_VERSION=0.37.1
-ARG TRUNK_VERSION=0.21.14
+ARG TRUNK_VERSION=0.22.2
 
 # Published sha256 for the geckodriver tarball. The other two are checked the
 # same way below where their URLs are constructed.

@@ -29,8 +29,8 @@ env:
   # signed over. Bumping this changes every hash in dist/, as does bumping the
   # Rust toolchain, which rust-toolchain.toml pins for this workflow the same
   # way it does for a local build.
-  TRUNK_VERSION: v0.21.14
-  TRUNK_SHA256: f2b4680cd239693a646a2795e4633c625328d7b2a044fbe749fa3a2fe9e7036b
+  TRUNK_VERSION: v0.22.2
+  TRUNK_SHA256: 26fca8a9952e46cd7d8b8b9a2e2c1786c090fc14b8e10b6678ab4d0f9f1a385f
   # Bumping this can change the enrollment and manifest formats; regenerate
   # webcat/enrollment.json from the same commit when it moves.
   WEBCAT_CLI_COMMIT: c40cb1d21461fde60a2e042551d31340a96c8046
@@ -69,7 +69,10 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build
-        run: trunk build --release
+        run: |
+          set -euo pipefail
+          trunk build --release
+          rm -f dist/.trunk-lock
 
       # Pinned to the commit webcat/enrollment.json was generated with. Not
       # the npm release: 0.1.2 still writes the legacy identity/issuer
