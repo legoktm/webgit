@@ -35,6 +35,9 @@ default-members = [
 [workspace.package]
 license = "GPL-2.0-or-later"
 
+[workspace.lints.rust]
+warnings = "deny"
+
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 
