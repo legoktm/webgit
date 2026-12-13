@@ -1,0 +1,51 @@
+name: CI
+
+# Formatting, lints and unit tests on every change, plus the browser suite in
+# a container with a real Firefox and httpd. The WEBCAT release workflow lives
+# in webcat.yaml.
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # `git_version!()` shells out to `git describe`.
+          fetch-depth: 0
+          submodules: true
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Browser tests
+        env:
+          # Skip the release profile's fat LTO; the suite exercises behaviour,
+          # not the exact bytes that webcat.yaml signs.
+          WEBGIT_BROWSER_TESTS_PROFILE: debug
+        run: |
+          scripts/browser-tests.sh
